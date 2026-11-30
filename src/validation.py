@@ -9,6 +9,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from uuid import UUID
 
+from src.calculations import calculate_indicators
 from src.exceptions import DuplicateAnalysisError, ValidationError
 
 SCHEMA_VERSION = 1
@@ -47,12 +48,43 @@ def normalize_period(period: str) -> str:
 def _number(value: object, label: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValidationError(f"{label} deve ser um número.")
-    number = float(value)
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ValidationError(f"{label} deve ser finito.") from exc
     if not math.isfinite(number):
         raise ValidationError(f"{label} deve ser finito.")
     if number < 0:
         raise ValidationError(f"{label} não pode ser negativo.")
     return number
+
+
+def validate_derived_indicators(data: Mapping[str, object]) -> dict[str, object]:
+    """Reject source data when a calculated indicator is invalid or non-finite."""
+    try:
+        indicators = calculate_indicators(data)
+    except (ValueError, OverflowError, ZeroDivisionError) as exc:
+        raise ValidationError(
+            "Os dados produzem indicadores derivados inválidos ou não finitos."
+        ) from exc
+
+    def ensure_finite(value: object) -> None:
+        if isinstance(value, Mapping):
+            for nested in value.values():
+                ensure_finite(nested)
+        elif isinstance(value, (list, tuple)):
+            for nested in value:
+                ensure_finite(nested)
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            try:
+                finite = math.isfinite(value)
+            except OverflowError as exc:
+                raise ValidationError("Um indicador calculado excede o limite numérico.") from exc
+            if not finite:
+                raise ValidationError("Um indicador calculado não é finito.")
+
+    ensure_finite(indicators)
+    return indicators
 
 
 def _timestamp(value: object, label: str) -> str:
@@ -80,6 +112,12 @@ def validate_analysis_input(data: Mapping[str, object]) -> dict[str, object]:
     vehicles = data["vehicle_count"]
     if isinstance(vehicles, bool) or not isinstance(vehicles, int) or vehicles <= 0:
         raise ValidationError("A quantidade de veículos deve ser um inteiro maior que zero.")
+    try:
+        finite_vehicle_count = math.isfinite(float(vehicles))
+    except OverflowError as exc:
+        raise ValidationError("A quantidade de veículos excede o limite numérico.") from exc
+    if not finite_vehicle_count:
+        raise ValidationError("A quantidade de veículos excede o limite numérico.")
     costs = data["costs"]
     if not isinstance(costs, Mapping):
         raise ValidationError("Os custos devem ser informados por categoria.")
@@ -95,7 +133,7 @@ def validate_analysis_input(data: Mapping[str, object]) -> dict[str, object]:
             details.append("inesperadas: " + ", ".join(sorted(extra_costs)))
         raise ValidationError("Categorias de custo inválidas (" + "; ".join(details) + ").")
     validated_costs = {category: _number(costs[category], f"Custo {category}") for category in COST_CATEGORIES}
-    return {
+    validated = {
         "fleet_name": " ".join(name.split()),  
         "period": normalize_period(data["period"]),  
         "vehicle_count": vehicles,
@@ -103,6 +141,8 @@ def validate_analysis_input(data: Mapping[str, object]) -> dict[str, object]:
         "fuel_consumption_liters": _number(data["fuel_consumption_liters"], "Consumo de combustível"),
         "costs": validated_costs,
     }
+    validate_derived_indicators(validated)
+    return validated
 
 
 def validate_record(record: Mapping[str, object]) -> dict[str, object]:

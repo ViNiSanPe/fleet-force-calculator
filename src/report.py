@@ -134,9 +134,12 @@ def build_comparison_report(comparison: Mapping[str, object]) -> str:
         previous = UNAVAILABLE if item["previous"] is None else formatter(item["previous"]) 
         current = UNAVAILABLE if item["current"] is None else formatter(item["current"]) 
         absolute = UNAVAILABLE if item["absolute"] is None else formatter(item["absolute"]) 
-        percentage = "Indisponível (base zero)" if item["percentage"] is None and item["previous"] is not None else (
-            UNAVAILABLE if item["percentage"] is None else f"{format_number(item['percentage'])}%" 
-        )
+        if item["percentage"] is not None:
+            percentage = f"{format_number(item['percentage'])}%"
+        elif item["previous"] is None or item["current"] is None:
+            percentage = "Indisponível (indicador não disponível)"
+        else:
+            percentage = "Indisponível (base zero)"
         lines.append(f"{label:<26} {previous:>16} {current:>16} {absolute:>16} {percentage:>24}  {item['trend']}")
     lines.extend(["=" * 112, "Observação: variações financeiras devem ser interpretadas com o contexto operacional exibido."])
     return "\n".join(lines)

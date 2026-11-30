@@ -49,7 +49,7 @@ Na primeira execução, a aplicação cria `data/analyses.json` com histórico v
 
 No cadastro, informe nome da frota, período em `MM/AAAA`, quantidade de veículos, distância, litros consumidos e todas as seis categorias de custo. Números decimais aceitam vírgula ou ponto, sem símbolo de moeda.
 
-- **Create:** valida os dados, impede frota/período duplicados, grava o registro e só então mostra o relatório.
+- **Create:** valida os dados de origem e todos os indicadores derivados, impede frota/período duplicados, grava o registro e só então mostra o relatório.
 - **Read:** lista o histórico por frota e período ou abre uma análise completa por seleção numérica.
 - **Update:** mostra os valores atuais; Enter mantém cada valor. ID e data de criação são preservados.
 - **Delete:** mostra o registro e exige a confirmação literal `EXCLUIR`.
@@ -57,13 +57,17 @@ No cadastro, informe nome da frota, período em `MM/AAAA`, quantidade de veícul
 
 As opções numéricas exibidas no terminal são apenas atalhos visuais. As operações internas usam UUIDs imutáveis.
 
+Mensagens de feedback usam prefixos consistentes: `[CRIADO]`, `[ATUALIZADO]` e `[EXCLUÍDO]` confirmam operações já persistidas; `[ERRO]` indica falhas de validação, cálculo ou armazenamento; `[AVISO]` informa limitações não fatais; `[INFO]` comunica o encerramento ou contexto geral; e `[CANCELADO]` confirma que a operação não alterou dados. Esses prefixos não aparecem nas linhas dos relatórios nem nos indicadores financeiros.
+
 ## Comparação histórica
 
 A comparação exige ao menos dois meses distintos da mesma identidade normalizada de frota. A ordem escolhida não importa: o sistema determina automaticamente o período anterior e o atual, inclusive quando os meses não são consecutivos.
 
 São comparados custo total, custo por veículo, custo por quilômetro, as seis categorias, quantidade de veículos, distância, consumo médio e custo de combustível por quilômetro. Cada linha apresenta valores anterior e atual, variação absoluta, variação percentual e tendência: `Aumentou`, `Diminuiu`, `Estável` ou `Não comparável`.
 
-Quando a base anterior é zero, a porcentagem é exibida como `Indisponível (base zero)`, mas a tendência ainda é determinada pelos valores. Quando um indicador não existe em algum período, variações absoluta e percentual não são fabricadas. A tolerância de R$ 0,005 alinha a classificação com a apresentação em duas casas decimais. Aumento de custo não é rotulado automaticamente como ineficiência, e redução não é apresentada como economia comprovada.
+Quando a base anterior é zero, a porcentagem é exibida como `Indisponível (base zero)`, mas a tendência ainda é determinada pelos valores. Quando um indicador não existe em algum período, a porcentagem mostra `Indisponível (indicador não disponível)` e nenhuma variação é fabricada.
+
+A tolerância absoluta de `0,005` é aplicada somente à classificação da tendência, para evitar que valores apresentados como iguais em duas casas decimais recebam tendências contraditórias. A variação absoluta e a percentual sempre usam a diferença matemática original, sem substituí-la por zero e sem arredondamento intermediário. Aumento de custo não é rotulado automaticamente como ineficiência, e redução não é apresentada como economia comprovada.
 
 ## Indicadores e fórmulas
 
@@ -78,7 +82,7 @@ Variação absoluta = atual - anterior
 Variação percentual = (atual - anterior) / anterior × 100
 ```
 
-Os cálculos não arredondam etapas intermediárias. Relatórios usam duas casas decimais e padrão brasileiro (`R$ 1.234,56`). Valores agregados e derivados precisam permanecer finitos.
+Os cálculos não arredondam etapas intermediárias. Relatórios usam duas casas decimais e padrão brasileiro (`R$ 1.234,56`). Valores agregados e derivados precisam permanecer finitos. Overflow numérico, conversões fora do limite e resultados não finitos são rejeitados antes da persistência.
 
 ### Zero, indisponível e inválido
 
@@ -122,11 +126,9 @@ O arquivo `data/analyses.json` contém apenas dados de origem; indicadores são 
 }
 ```
 
-O arquivo [examples/analyses.example.json](examples/analyses.example.json) contém somente dados sintéticos e não é carregado automaticamente.
-
 ### Escrita atômica
 
-Cada alteração carrega e valida o histórico atual, aplica a mudança em memória, valida o resultado, grava um temporário UTF-8 na mesma pasta, executa `flush` e `fsync` e finalmente troca o destino com `os.replace()`. Temporários são removidos após falhas. Arquivos corrompidos, ilegíveis ou com versão incompatível são preservados e bloqueiam modificações inseguras; a aplicação não os substitui por uma coleção vazia.
+Cada alteração valida os dados de origem e indicadores derivados, carrega e valida o histórico atual, aplica a mudança em memória, valida o resultado, grava um temporário UTF-8 na mesma pasta, executa `flush` e `fsync` e finalmente troca o destino com `os.replace()`. Temporários são removidos após falhas. Arquivos corrompidos, ilegíveis, com indicadores não finitos ou com versão incompatível são preservados e bloqueiam modificações inseguras; a aplicação não os substitui por uma coleção vazia.
 
 A persistência JSON foi projetada para execução local por um único usuário. Ela não garante modificações concorrentes seguras entre múltiplos processos.
 
@@ -136,6 +138,7 @@ A persistência JSON foi projetada para execução local por um único usuário.
 - Período mensal real em `MM/AAAA`, persistido como `AAAA-MM`.
 - Quantidade de veículos inteira e estritamente positiva.
 - Distância, litros e valores monetários finitos e não negativos.
+- Conversões numéricas, agregações e indicadores derivados sem overflow e com resultado finito.
 - Todas e somente as categorias combustível, manutenção, pedágios, multas, impostos e outros.
 - UUID válido e único, timestamps com fuso e combinação frota/período única.
 - Estrutura raiz e `schema_version` exatamente compatíveis.
@@ -158,7 +161,6 @@ fleet-force-calculator/
 │   ├── menu.py                # navegação e orquestração
 │   └── exceptions.py          # exceções de domínio
 ├── data/.gitkeep              # diretório vazio versionado
-├── examples/analyses.example.json
 └── tests/                     # testes unittest isolados
 ```
 
@@ -170,7 +172,7 @@ Execute a suíte completa a partir da raiz:
 python -m unittest discover -s tests -v
 ```
 
-Os testes usam `tempfile.TemporaryDirectory`, não acessam `data/analyses.json` e cobrem cálculos, validação, persistência e falhas, CRUD, recuperação após reinício, comparação, relatórios, menu e um fluxo integrado.
+Os testes usam `tempfile.TemporaryDirectory`, não acessam `data/analyses.json` e cobrem cálculos, overflow, validação pré-persistência, persistência e falhas, CRUD, recuperação após reinício, comparação, mensagens da CLI, relatórios, menu e fluxos integrados.
 
 ## Evolução desde a Sprint 1
 

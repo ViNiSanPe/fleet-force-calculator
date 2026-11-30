@@ -15,13 +15,18 @@ COMPARISON_TOLERANCE = 0.005
 def compare_values(previous: float | None, current: float | None) -> dict[str, float | str | None]:
     if previous is None or current is None:
         return {"previous": previous, "current": current, "absolute": None, "percentage": None, "trend": "Não comparável"}
-    difference = current - previous
+    try:
+        difference = current - previous
+    except OverflowError as exc:
+        raise ValidationError("A variação absoluta calculada excede o limite numérico.") from exc
     if math.isclose(previous, current, rel_tol=0.0, abs_tol=COMPARISON_TOLERANCE):
-        difference = 0.0
         trend = "Estável"
     else:
         trend = "Aumentou" if difference > 0 else "Diminuiu"
-    percentage = None if previous == 0 else difference / previous * 100
+    try:
+        percentage = None if previous == 0 else difference / previous * 100
+    except OverflowError as exc:
+        raise ValidationError("A variação percentual calculada excede o limite numérico.") from exc
     if percentage is not None and not math.isfinite(percentage):
         raise ValidationError("A variação percentual calculada não é finita.")
     return {"previous": previous, "current": current, "absolute": difference, "percentage": percentage, "trend": trend}

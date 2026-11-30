@@ -29,17 +29,21 @@ class ReportTests(unittest.TestCase):
     def test_base_zero_message(self):
         zero = {key: 0 for key in record()["costs"]}; report = build_comparison_report(compare_analyses(record(costs=zero), record(period="2026-11")))
         self.assertIn("Indisponível (base zero)", report)
+    def test_unavailable_indicator_message_is_not_base_zero(self):
+        report = build_comparison_report(compare_analyses(record(), record(period="2026-11", distance_km=0)))
+        self.assertIn("Indisponível (indicador não disponível)", report)
     def test_decimal_comma_input(self):
         with patch("builtins.input", return_value="12,5"): self.assertEqual(read_nonnegative_float(""), 12.5)
     def test_invalid_menu_option_then_valid(self):
         with patch("builtins.input", side_effect=["x", "7", "2"]), patch("sys.stdout", new_callable=io.StringIO) as output:
-            self.assertEqual(read_menu_option(), "2"); self.assertIn("Opção inválida", output.getvalue())
+            self.assertEqual(read_menu_option(), "2"); self.assertIn("[ERRO] Opção inválida", output.getvalue())
     def test_empty_selection_does_not_ask(self):
         with patch("builtins.input") as mocked, patch("sys.stdout", new_callable=io.StringIO):
             self.assertIsNone(select_record([])); mocked.assert_not_called()
     def test_selection_cancellation(self):
-        with patch("builtins.input", return_value="0"), patch("sys.stdout", new_callable=io.StringIO):
+        with patch("builtins.input", return_value="0"), patch("sys.stdout", new_callable=io.StringIO) as output:
             self.assertIsNone(select_record([record()]))
+        self.assertIn("[CANCELADO]", output.getvalue())
     def test_data_collection_cancellation(self):
         with patch("builtins.input", return_value="0"), patch("sys.stdout", new_callable=io.StringIO), self.assertRaises(OperationCancelled):
             collect_fleet_data()

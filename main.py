@@ -16,6 +16,6 @@ if __name__ == "__main__":
     try:
         main()
     except (EOFError, KeyboardInterrupt):
-        print("\nAplicação encerrada pelo usuário.")
+        print("\n[INFO] Aplicação encerrada pelo usuário.")
     except FleetForceError as exc:
-        print(f"Não foi possível iniciar a aplicação: {exc}")
+        print(f"[ERRO] Não foi possível iniciar a aplicação: {exc}")

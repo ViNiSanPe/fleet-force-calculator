@@ -33,6 +33,12 @@ class ValidationTests(unittest.TestCase):
     def test_non_finite_values(self):
         for value in (math.nan, math.inf, -math.inf):
             with self.subTest(value=value), self.assertRaises(ValidationError): validate_analysis_input(analysis_input(distance_km=value))
+    def test_overflow_during_numeric_conversion(self):
+        with self.assertRaises(ValidationError): validate_analysis_input(analysis_input(distance_km=10 ** 400))
+        with self.assertRaises(ValidationError): validate_analysis_input(analysis_input(vehicle_count=10 ** 400))
+    def test_non_finite_derived_indicator(self):
+        costs = analysis_input()["costs"].copy(); costs["fuel"] = 1e308
+        with self.assertRaises(ValidationError): validate_analysis_input(analysis_input(distance_km=5e-324, costs=costs))
     def test_expense_categories_must_be_exact(self):
         missing = analysis_input()["costs"].copy(); del missing["other"]
         with self.assertRaises(ValidationError): validate_analysis_input(analysis_input(costs=missing))

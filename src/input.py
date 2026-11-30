@@ -29,7 +29,7 @@ def read_nonnegative_float(message: str, default: float | None = None) -> float:
                 raise ValueError
             return value
         except ValueError:
-            print("Valor inválido. Informe um número finito maior ou igual a zero.")
+            print("[ERRO] Informe um número finito maior ou igual a zero.")
 
 
 def read_positive_int(message: str, default: int | None = None) -> int:
@@ -43,7 +43,7 @@ def read_positive_int(message: str, default: int | None = None) -> int:
                 return value
         except ValueError:
             pass
-        print("Valor inválido. Informe um número inteiro maior que zero.")
+        print("[ERRO] Informe um número inteiro maior que zero.")
 
 
 def read_required_text(message: str, default: str | None = None) -> str:
@@ -53,7 +53,7 @@ def read_required_text(message: str, default: str | None = None) -> str:
             return value
         if default is not None:
             return default
-        print("Este campo é obrigatório.")
+        print("[ERRO] Este campo é obrigatório.")
 
 
 def read_period(message: str, default: str | None = None) -> str:
@@ -66,7 +66,7 @@ def read_period(message: str, default: str | None = None) -> str:
         try:
             return normalize_period(value)
         except ValidationError as exc:
-            print(exc)
+            print(f"[ERRO] {exc}")
 
 
 def collect_fleet_data(existing: Mapping[str, object] | None = None) -> dict[str, object]:
@@ -78,7 +78,7 @@ def collect_fleet_data(existing: Mapping[str, object] | None = None) -> dict[str
         f"Nome da frota{suffix} (0 para cancelar): ", existing["fleet_name"] if existing else None 
     )
     if fleet_name == "0":
-        raise OperationCancelled("Operação cancelada. Nenhum dado foi alterado.")
+        raise OperationCancelled("Nenhum dado foi alterado.")
     period = read_period(
         f"Período MM/AAAA{suffix}: ", existing["period"] if existing else None 
     )

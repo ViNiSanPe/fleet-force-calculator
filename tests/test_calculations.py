@@ -29,6 +29,8 @@ class CalculationsTests(unittest.TestCase):
     def test_invalid_denominators(self):
         with self.assertRaises(ValueError): calculate_average_cost_per_vehicle(10, 0)
         with self.assertRaises(ValueError): calculate_cost_per_km(10, -1)
+    def test_total_cost_overflow_rejected(self):
+        with self.assertRaises(ValueError): calculate_total_cost({"fuel": 1e308, "maintenance": 1e308})
     def test_non_finite_values_rejected(self):
         for value in (math.nan, math.inf, -math.inf):
             with self.subTest(value=value), self.assertRaises(ValueError): calculate_total_cost({"fuel": value})

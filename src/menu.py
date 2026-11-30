@@ -29,18 +29,18 @@ def read_menu_option() -> str:
         option = input("\nSelecione uma opção: ").strip()
         if option in {"0", "1", "2", "3", "4", "5", "6"}:
             return option
-        print("Opção inválida. Escolha um número de 0 a 6.")
+        print("[ERRO] Opção inválida. Escolha um número de 0 a 6.")
 
 
 def select_record(records: Sequence[Mapping[str, object]], prompt: str = "Selecione uma análise") -> Mapping[str, object] | None:
     if not records:
-        print("Nenhuma análise cadastrada no histórico.")
+        print("[AVISO] Nenhuma análise cadastrada no histórico.")
         return None
     print(build_history_report(records))
     while True:
         raw = input(f"{prompt} pelo número (0 para cancelar): ").strip()
         if raw == "0":
-            print("Operação cancelada.")
+            print("[CANCELADO] Nenhum dado foi alterado.")
             return None
         try:
             index = int(raw)
@@ -48,7 +48,7 @@ def select_record(records: Sequence[Mapping[str, object]], prompt: str = "Seleci
                 return records[index - 1]
         except ValueError:
             pass
-        print("Seleção inválida.")
+        print("[ERRO] Seleção inválida.")
 
 
 class ApplicationMenu:
@@ -58,11 +58,15 @@ class ApplicationMenu:
     def create(self) -> None:
         data = collect_fleet_data()
         record = self.service.create(data)
-        print("\nAnálise cadastrada e persistida com sucesso.\n")
+        print("\n[CRIADO] Análise cadastrada e salva com sucesso.\n")
         print(build_report(record))
 
     def list_history(self) -> None:
-        print("\n" + build_history_report(self.service.list_all()))
+        records = self.service.list_all()
+        if not records:
+            print("\n[AVISO] Nenhuma análise cadastrada no histórico.")
+            return
+        print("\n" + build_history_report(records))
 
     def detail(self) -> None:
         selected = select_record(self.service.list_all())
@@ -73,22 +77,22 @@ class ApplicationMenu:
         selected = select_record(self.service.list_all())
         if not selected:
             return
-        print("\nValores atuais:\n" + build_report(selected))
+        print("\n[INFO] Valores atuais:\n" + build_report(selected))
         data = collect_fleet_data(selected)
         updated = self.service.update(selected["id"], data)  
-        print("\nAnálise atualizada e persistida com sucesso.\n" + build_report(updated))
+        print("\n[ATUALIZADO] Análise atualizada com sucesso.\n" + build_report(updated))
 
     def delete(self) -> None:
         selected = select_record(self.service.list_all())
         if not selected:
             return
-        print("\nAnálise selecionada:\n" + build_report(selected))
+        print("\n[INFO] Análise selecionada:\n" + build_report(selected))
         confirmation = input("Digite EXCLUIR para confirmar a exclusão: ").strip()
         if confirmation != "EXCLUIR":
-            print("Exclusão cancelada. Nenhum dado foi alterado.")
+            print("[CANCELADO] Nenhum dado foi alterado.")
             return
         self.service.delete(selected["id"])  
-        print("Análise excluída e alteração persistida com sucesso.")
+        print("[EXCLUÍDO] Análise excluída com sucesso.")
 
     def compare(self) -> None:
         records = self.service.list_all()
@@ -97,7 +101,7 @@ class ApplicationMenu:
             fleets.setdefault(normalize_fleet_name(record["fleet_name"]), []).append(record)  
         eligible = [items for items in fleets.values() if len(items) >= 2]
         if not eligible:
-            print("É necessário ter pelo menos dois períodos da mesma frota para comparar.")
+            print("[AVISO] É necessário ter pelo menos dois períodos da mesma frota para comparar.")
             return
         representatives = [items[0] for items in eligible]
         print("FROTAS DISPONÍVEIS PARA COMPARAÇÃO")
@@ -106,7 +110,7 @@ class ApplicationMenu:
         while True:
             raw = input("Selecione a frota (0 para cancelar): ").strip()
             if raw == "0":
-                print("Operação cancelada.")
+                print("[CANCELADO] Nenhum dado foi alterado.")
                 return
             try:
                 chosen = eligible[int(raw) - 1]
@@ -114,7 +118,7 @@ class ApplicationMenu:
                     break
             except (ValueError, IndexError):
                 pass
-            print("Seleção inválida.")
+            print("[ERRO] Seleção inválida.")
         first = select_record(chosen, "Selecione o primeiro período")
         if not first:
             return
@@ -132,11 +136,11 @@ class ApplicationMenu:
             print("\n" + HEADER + "\n\n" + OPTIONS)
             option = read_menu_option()
             if option == "0":
-                print("Aplicação encerrada.")
+                print("[INFO] Aplicação encerrada.")
                 return
             try:
                 actions[option]()
             except OperationCancelled as exc:
-                print(exc)
+                print(f"[CANCELADO] {exc}")
             except FleetForceError as exc:
-                print(f"Erro: {exc}")
+                print(f"[ERRO] {exc}")

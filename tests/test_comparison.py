@@ -15,7 +15,11 @@ class ComparisonTests(unittest.TestCase):
         result = compare_values(0, 0); self.assertIsNone(result["percentage"]); self.assertEqual(result["trend"], "Estável")
     def test_unavailable_is_not_comparable(self):
         result = compare_values(None, 500); self.assertIsNone(result["absolute"]); self.assertEqual(result["trend"], "Não comparável")
-    def test_precision_matches_display(self): self.assertEqual(compare_values(1.000, 1.004)["trend"], "Estável")
+    def test_precision_matches_display(self):
+        result = compare_values(1.000, 1.004)
+        self.assertEqual(result["trend"], "Estável")
+        self.assertAlmostEqual(result["absolute"], 0.004)
+        self.assertAlmostEqual(result["percentage"], 0.4)
     def test_non_finite_percentage_rejected(self):
         with self.assertRaises(ValidationError): compare_values(5e-324, 1e308)
     def test_automatic_chronological_order(self):

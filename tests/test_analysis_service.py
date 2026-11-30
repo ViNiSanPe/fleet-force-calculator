@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from src.analysis_service import AnalysisService
-from src.exceptions import AnalysisNotFoundError, DuplicateAnalysisError, StorageError
+from src.exceptions import AnalysisNotFoundError, DuplicateAnalysisError, StorageError, ValidationError
 from src.storage import JSONStorage
 from tests.helpers import analysis_input
 
@@ -43,6 +43,16 @@ class AnalysisServiceTests(unittest.TestCase):
     def test_failed_create_is_not_reported_or_persisted(self):
         with patch.object(self.service.storage, "save", side_effect=StorageError("failed")), self.assertRaises(StorageError): self.service.create(analysis_input())
         self.assertEqual(self.service.list_all(), [])
+    def test_invalid_derived_create_preserves_storage(self):
+        existing = self.service.create(analysis_input()); before = self.path.read_bytes()
+        costs = analysis_input()["costs"].copy(); costs["fuel"] = 1e308
+        with self.assertRaises(ValidationError): self.service.create(analysis_input(period="11/2026", distance_km=5e-324, costs=costs))
+        self.assertEqual(self.path.read_bytes(), before); self.assertEqual(self.service.get(existing["id"]), existing)
+    def test_invalid_derived_update_preserves_record(self):
+        existing = self.service.create(analysis_input()); before = self.path.read_bytes()
+        costs = analysis_input()["costs"].copy(); costs["fuel"] = 1e308
+        with self.assertRaises(ValidationError): self.service.update(existing["id"], analysis_input(distance_km=5e-324, costs=costs))
+        self.assertEqual(self.path.read_bytes(), before); self.assertEqual(self.service.get(existing["id"]), existing)
 
 
 if __name__ == "__main__": unittest.main()

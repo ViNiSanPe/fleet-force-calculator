@@ -27,6 +27,12 @@ class StorageTests(unittest.TestCase):
     def test_nonstandard_json_number_rejected(self):
         self.path.parent.mkdir(); self.path.write_text('{"schema_version":1,"analyses":[NaN]}', encoding="utf-8")
         with self.assertRaises(CorruptedStorageError): self.storage.load()
+    def test_recovery_rejects_non_finite_derived_indicator(self):
+        item = record(distance_km=5e-324); item["costs"]["fuel"] = 1e308
+        self.path.parent.mkdir(); self.path.write_text(json.dumps({"schema_version": 1, "analyses": [item]}), encoding="utf-8")
+        before = self.path.read_bytes()
+        with self.assertRaises(CorruptedStorageError): self.storage.load()
+        self.assertEqual(self.path.read_bytes(), before)
     def test_invalid_root_structure(self):
         self.path.parent.mkdir(); self.path.write_text("[]", encoding="utf-8")
         with self.assertRaises(CorruptedStorageError): self.storage.load()

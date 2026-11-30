@@ -9,7 +9,10 @@ from collections.abc import Mapping
 def _finite_number(value: float | int, field: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{field} must be numeric.")
-    number = float(value)
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{field} must be finite.") from exc
     if not math.isfinite(number):
         raise ValueError(f"{field} must be finite.")
     return number
