@@ -1,25 +1,21 @@
-"""Ponto de entrada da calculadora Fleet Force (Sprint 1)."""
-from src.input import collect_fleet_data
-from src.report import build_report
+"""Fleet Force Calculator 2.0 application entry point."""
+
+from src.analysis_service import AnalysisService
+from src.exceptions import FleetForceError
+from src.menu import ApplicationMenu
+from src.storage import JSONStorage
 
 
 def main() -> None:
-    print("FLEET FORCE — CALCULADORA DE CUSTOS DE FROTA")
-    while True:
-        data = collect_fleet_data()
-        print("\n" + build_report(data) + "\n")
-        while True:
-            response = input("Deseja calcular outro período/frota? (s/n): ").strip().lower()
-            if response in ("s", "n"):
-                break
-            print("Digite 's' ou 'n'.")
-        if response == "n":
-            print("Programa encerrado.")
-            break
+    storage = JSONStorage()
+    storage.initialize()
+    ApplicationMenu(AnalysisService(storage)).run()
 
 
 if __name__ == "__main__":
     try:
         main()
     except (EOFError, KeyboardInterrupt):
-        print("\nPrograma encerrado.")
+        print("\nAplicação encerrada pelo usuário.")
+    except FleetForceError as exc:
+        print(f"Não foi possível iniciar a aplicação: {exc}")

@@ -1,102 +1,191 @@
-# Fleet Force Calculator
+# Fleet Force Calculator 2.0
 
-Calculadora de custos operacionais de frota desenvolvida em **Python**, como entrega da **Sprint 1 — Fundamentos da Calculadora de Frota** do Challenge Sem Parar Empresas.
+Aplicação de terminal em Python para registrar, consultar e comparar custos operacionais de frotas. O projeto integra a Sprint 2 do Challenge FIAP × Sem Parar Empresas e evolui a calculadora da Sprint 1 com persistência local, histórico e CRUD completo, mantendo os cálculos financeiros originais.
 
-## Objetivo
+## Objetivos da Sprint 2
 
-Receber dados de uma frota, consolidar despesas operacionais e apresentar indicadores de custo no terminal. Esta versão utiliza entrada manual, sem banco de dados, API ou dependências externas.
+- Persistir análises mensais em JSON e recuperá-las após reiniciar a aplicação.
+- Cadastrar, listar, consultar, atualizar e excluir análises.
+- Comparar dois períodos distintos da mesma frota.
+- Centralizar validações e proteger o arquivo existente contra falhas de escrita.
+- Corrigir indicadores cujo denominador seja zero, conforme o feedback da Sprint 1.
 
-## Requisitos
+## Requisitos e execução
 
-- Python **3.10 ou superior**.
-- Terminal (PowerShell, Prompt de Comando, bash etc.).
-- Não é necessário instalar bibliotecas.
+- Python 3.10 ou superior.
+- Somente a biblioteca padrão do Python.
+- Terminal com suporte a UTF-8 recomendado.
 
-## Execução
-
-No diretório `fleet-force-calculator`:
+Em uma cópia limpa do repositório, não é necessário instalar pacotes:
 
 ```bash
 python main.py
 ```
 
-Em ambientes que utilizam `python3`:
+Se o sistema usar o comando `python3`:
 
 ```bash
 python3 main.py
 ```
 
-Preencha os campos solicitados. O programa exibirá o relatório e oferecerá a opção de calcular outra frota/período.
+Na primeira execução, a aplicação cria `data/analyses.json` com histórico vazio. Esse arquivo de execução é ignorado pelo Git.
 
-**Formato de números:** informe `1234.50` ou `1234,50`, **sem separadores de milhar**. Não informe símbolo de moeda.
+## Menu e fluxo de uso
 
-## Informações solicitadas
+```text
+=======================================================
+          FLEET FORCE | CALCULADORA DE FROTAS
+                      VERSÃO 2.0
+=======================================================
 
-- Período de referência (texto, por exemplo `10/2026`)
-- Quantidade de veículos (inteiro positivo)
-- Distância total percorrida (km)
-- Litros de combustível consumidos
-- Gastos em reais com combustível, manutenção, pedágios, multas, impostos e outros custos
+[1] Cadastrar nova análise
+[2] Listar histórico de análises
+[3] Consultar análise detalhada
+[4] Atualizar análise
+[5] Excluir análise
+[6] Comparar períodos
+[0] Encerrar aplicação
+```
 
-Os valores monetários, a distância e o consumo devem ser maiores ou iguais a zero. Um período não pode ficar vazio.
+No cadastro, informe nome da frota, período em `MM/AAAA`, quantidade de veículos, distância, litros consumidos e todas as seis categorias de custo. Números decimais aceitam vírgula ou ponto, sem símbolo de moeda.
 
-## Indicadores
+- **Create:** valida os dados, impede frota/período duplicados, grava o registro e só então mostra o relatório.
+- **Read:** lista o histórico por frota e período ou abre uma análise completa por seleção numérica.
+- **Update:** mostra os valores atuais; Enter mantém cada valor. ID e data de criação são preservados.
+- **Delete:** mostra o registro e exige a confirmação literal `EXCLUIR`.
+- **Cancelar:** seleções aceitam `0`; cadastro e edição também podem ser cancelados digitando `0` no nome da frota.
 
-1. **Custo total:** soma das seis categorias de despesa.
-2. **Custo médio por veículo:** custo total ÷ quantidade de veículos.
-3. **Custo por km:** custo total ÷ distância total.
-4. **Participação de cada categoria:** gasto da categoria ÷ custo total × 100.
-5. **Maior despesa:** categoria com o maior valor informado.
-6. **Consumo médio (adicional):** distância ÷ litros consumidos (km/L).
-7. **Custo de combustível por km (adicional):** despesa com combustível ÷ distância.
+As opções numéricas exibidas no terminal são apenas atalhos visuais. As operações internas usam UUIDs imutáveis.
 
-## Exemplo de entrada
+## Comparação histórica
 
-| Campo | Valor |
-| --- | ---: |
-| Período | 10/2026 |
-| Veículos | 40 |
-| Distância | 85000 km |
-| Combustível consumido | 9500 L |
-| Combustível | R$ 54000 |
-| Manutenção | R$ 18000 |
-| Pedágios | R$ 12000 |
-| Multas | R$ 3000 |
-| Impostos | R$ 8000 |
-| Outros | R$ 2000 |
+A comparação exige ao menos dois meses distintos da mesma identidade normalizada de frota. A ordem escolhida não importa: o sistema determina automaticamente o período anterior e o atual, inclusive quando os meses não são consecutivos.
 
-Resultados principais: **custo total R$ 97.000,00**, **R$ 2.425,00 por veículo**, **R$ 1,14/km**, e **combustível como maior despesa (55,67%)**.
+São comparados custo total, custo por veículo, custo por quilômetro, as seis categorias, quantidade de veículos, distância, consumo médio e custo de combustível por quilômetro. Cada linha apresenta valores anterior e atual, variação absoluta, variação percentual e tendência: `Aumentou`, `Diminuiu`, `Estável` ou `Não comparável`.
+
+Quando a base anterior é zero, a porcentagem é exibida como `Indisponível (base zero)`, mas a tendência ainda é determinada pelos valores. Quando um indicador não existe em algum período, variações absoluta e percentual não são fabricadas. A tolerância de R$ 0,005 alinha a classificação com a apresentação em duas casas decimais. Aumento de custo não é rotulado automaticamente como ineficiência, e redução não é apresentada como economia comprovada.
+
+## Indicadores e fórmulas
+
+```text
+Custo total = soma das seis categorias
+Custo por veículo = custo total / veículos
+Custo por km = custo total / distância
+Distribuição = custo da categoria / custo total × 100
+Consumo médio = distância / litros
+Custo de combustível por km = combustível / distância
+Variação absoluta = atual - anterior
+Variação percentual = (atual - anterior) / anterior × 100
+```
+
+Os cálculos não arredondam etapas intermediárias. Relatórios usam duas casas decimais e padrão brasileiro (`R$ 1.234,56`). Valores agregados e derivados precisam permanecer finitos.
+
+### Zero, indisponível e inválido
+
+Esses estados são intencionalmente diferentes:
+
+- custo zero com distância positiva produz um indicador válido de `R$ 0,00/km`;
+- distância zero torna custo por km e combustível por km indisponíveis: `Indisponível (0 km informado)`;
+- zero litro torna o consumo médio indisponível: `Indisponível (0 litro informado)`;
+- custo total zero torna a distribuição percentual indisponível;
+- valores negativos, booleanos, `NaN` e infinitos são inválidos e rejeitados.
+
+Essa regra resolve o feedback da Sprint 1: a versão anterior mostrava incorretamente `R$ 0,00/km` quando não havia distância informada.
+
+## Modelo de dados e persistência
+
+O arquivo `data/analyses.json` contém apenas dados de origem; indicadores são recalculados ao consultar, atualizar ou comparar. Estrutura resumida:
+
+```json
+{
+  "schema_version": 1,
+  "analyses": [
+    {
+      "id": "8e4dd749-c4f5-4bc4-8f1c-4a66954d61d2",
+      "fleet_name": "Frota Comercial",
+      "period": "2026-10",
+      "vehicle_count": 40,
+      "distance_km": 85000.0,
+      "fuel_consumption_liters": 9500.0,
+      "costs": {
+        "fuel": 54000.0,
+        "maintenance": 18000.0,
+        "tolls": 12000.0,
+        "fines": 3000.0,
+        "taxes": 8000.0,
+        "other": 2000.0
+      },
+      "created_at": "2026-11-27T05:00:00Z",
+      "updated_at": "2026-11-27T05:00:00Z"
+    }
+  ]
+}
+```
+
+O arquivo [examples/analyses.example.json](examples/analyses.example.json) contém somente dados sintéticos e não é carregado automaticamente.
+
+### Escrita atômica
+
+Cada alteração carrega e valida o histórico atual, aplica a mudança em memória, valida o resultado, grava um temporário UTF-8 na mesma pasta, executa `flush` e `fsync` e finalmente troca o destino com `os.replace()`. Temporários são removidos após falhas. Arquivos corrompidos, ilegíveis ou com versão incompatível são preservados e bloqueiam modificações inseguras; a aplicação não os substitui por uma coleção vazia.
+
+A persistência JSON foi projetada para execução local por um único usuário. Ela não garante modificações concorrentes seguras entre múltiplos processos.
+
+## Validação e erros
+
+- Nome de frota obrigatório; espaços são compactados. Correspondência ignora caixa, acentos e diferenças de espaçamento, mas o nome de exibição é preservado.
+- Período mensal real em `MM/AAAA`, persistido como `AAAA-MM`.
+- Quantidade de veículos inteira e estritamente positiva.
+- Distância, litros e valores monetários finitos e não negativos.
+- Todas e somente as categorias combustível, manutenção, pedágios, multas, impostos e outros.
+- UUID válido e único, timestamps com fuso e combinação frota/período única.
+- Estrutura raiz e `schema_version` exatamente compatíveis.
+
+Erros esperados usam exceções de domínio (`ValidationError`, `AnalysisNotFoundError`, `DuplicateAnalysisError`, `StorageError` e `CorruptedStorageError`) e são exibidos sem traceback. `Ctrl+C` e fim de entrada encerram a aplicação de forma controlada.
 
 ## Estrutura
 
 ```text
 fleet-force-calculator/
+├── main.py                    # inicialização e tratamento de encerramento
 ├── src/
-│   ├── __init__.py
-│   ├── calculations.py  # Funções matemáticas
-│   ├── input.py         # Coleta/validação das entradas
-│   └── report.py        # Formatação e apresentação
-├── tests/
-│   └── test_calculations.py
-├── main.py              # Menu e fluxo principal
-└── README.md
+│   ├── calculations.py        # cálculos determinísticos da Sprint 1
+│   ├── validation.py          # regras compartilhadas de validação
+│   ├── storage.py             # leitura e escrita JSON atômica
+│   ├── analysis_service.py    # CRUD e regras de negócio
+│   ├── comparison.py          # variações e tendências históricas
+│   ├── input.py               # coleta interativa
+│   ├── report.py              # relatórios e formatação brasileira
+│   ├── menu.py                # navegação e orquestração
+│   └── exceptions.py          # exceções de domínio
+├── data/.gitkeep              # diretório vazio versionado
+├── examples/analyses.example.json
+└── tests/                     # testes unittest isolados
 ```
 
-## Testes
+## Testes automatizados
+
+Execute a suíte completa a partir da raiz:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-## Fundamentos de Python empregados
+Os testes usam `tempfile.TemporaryDirectory`, não acessam `data/analyses.json` e cobrem cálculos, validação, persistência e falhas, CRUD, recuperação após reinício, comparação, relatórios, menu e um fluxo integrado.
 
-Variáveis, tipos (`int`, `float`, `str`), operadores, `input` e `print`, estruturas `if`, `while`, `for`, dicionários, funções, tratamento de exceções e organização em módulos.
+## Evolução desde a Sprint 1
 
-## Roadmap do Challenge
+- Mantidos e reutilizados os cálculos de custo total, média por veículo, custo por km, distribuição, maior categoria, consumo e combustível por km.
+- Corrigida a semântica de divisão por zero apontada pelo professor.
+- Adicionados nome de frota normalizado, UUID, período normalizado e timestamps UTC.
+- Substituído o fluxo repetitivo por menu persistente com CRUD e comparação.
+- Adicionadas validação central, exceções de domínio e persistência atômica.
+- Corrigida a codificação dos textos em português.
 
-- **Sprint 1 (esta entrega):** entradas manuais, cálculos e relatório no terminal.
-- **Sprint 2 (futura):** persistência e histórico para análise dos custos.
-- **Sprint 3 (futura):** diagnóstico, benchmark e recomendações.
-- **Sprint 4 (futura):** integração do produto e relatório executivo.
+## Limitações e roadmap
 
-Esta versão **não** implementa persistência, diagnósticos automatizados, benchmarks externos nem IA. A categoria com maior despesa é apenas uma indicação inicial, não um diagnóstico de ineficiência.
+- Uso local e individual; não há coordenação de concorrência entre processos.
+- Entrada manual, sem importação de planilhas, API, autenticação ou interface gráfica.
+- Não há diagnóstico automático de eficiência, benchmark externo ou recomendação operacional.
+- Valores monetários usam `float` por simplicidade acadêmica; a apresentação e as tendências aplicam precisão consistente, mas o projeto não é um sistema contábil.
+
+Como evolução futura, a separação entre regras de negócio e persistência permite migrar o armazenamento local para uma solução relacional como SQLite, sem que isso seja uma funcionalidade atual.

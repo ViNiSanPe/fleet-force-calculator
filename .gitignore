@@ -1,1 +1,7 @@
-__pycache__
+__pycache__/
+*.py[cod]
+data/analyses.json
+data/.*.tmp
+data/*.tmp
+.coverage
+.pytest_cache/
